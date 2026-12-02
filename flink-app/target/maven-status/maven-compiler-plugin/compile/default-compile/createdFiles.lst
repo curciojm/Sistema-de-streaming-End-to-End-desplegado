@@ -1,6 +1,8 @@
-com\capstone\realtime\StockWindowFunction.class
-com\capstone\realtime\StockPriceEventDeserializer.class
 com\capstone\realtime\StockAggregate.class
 com\capstone\realtime\StockPriceEvent.class
+com\capstone\realtime\IcebergCatalog.class
+com\capstone\realtime\IcebergCatalogTest.class
+com\capstone\realtime\StockWindowFunction.class
+com\capstone\realtime\StockPriceEventDeserializer.class
 com\capstone\realtime\KinesisSource.class
 com\capstone\realtime\StockLakehouseJob.class
