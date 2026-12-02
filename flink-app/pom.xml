@@ -67,6 +67,13 @@
         </dependency>
 
         <!-- Apache Iceberg: AWS integrations -->
+
+        <dependency>
+            <groupId>org.apache.iceberg</groupId>
+            <artifactId>iceberg-data</artifactId>
+            <version>1.7.1</version>
+        </dependency>
+        
         <!-- AWS SDK: DynamoDB -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
