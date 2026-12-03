@@ -45,6 +45,7 @@ services:
       KINESIS_ENDPOINT: http://localstack:4566
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: jobmanager
+        classloader.parent-first-patterns.additional: org.apache.iceberg.;software.amazon.awssdk.;org.apache.http.
 
     depends_on:
       localstack:
@@ -67,6 +68,7 @@ services:
       KINESIS_ENDPOINT: http://localstack:4566
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: jobmanager
+        classloader.parent-first-patterns.additional: org.apache.iceberg.;software.amazon.awssdk.;org.apache.http.
 
     depends_on:
       - jobmanager

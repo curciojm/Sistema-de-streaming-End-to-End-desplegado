@@ -115,7 +115,7 @@ public class IcebergCatalog {
         return CatalogLoader.custom(
                 CATALOG_NAME,
                 getProperties(),
-                new Configuration(),
+                new Configuration(false),
                 CATALOG_IMPL
         );
     }
