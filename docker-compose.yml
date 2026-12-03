@@ -72,3 +72,27 @@ services:
 
     depends_on:
       - jobmanager
+
+  postgres:
+    image: postgres:16
+    container_name: capstone-postgres
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stock_analytics}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-stock_analytics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
