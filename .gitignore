@@ -1,5 +1,5 @@
 # Maven / Java
-flink-app/target/
+/flink-app/target/
 **/target/
 
 # Python
