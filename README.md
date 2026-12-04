@@ -329,33 +329,37 @@ Las siguientes capturas documentan el funcionamiento de los componentes principa
 
 ### Ingesta y entrega
 
-![Kinesis Data Streams](evidence/02_ingestion/kinesis_stream.png)
+![Kinesis Data Streams](evidence/02_ingestion/01_kinesis_stream_active.png)
 
-![Firehose](evidence/02_ingestion/firehose_delivery.png)
+![Firehose](evidence/02_ingestion/02_firehose_stream_active.png)
 
-![Latencia de ingesta](evidence/02_ingestion/ingestion_latency.png)
+![Latencia de ingesta](evidence/02_ingestion/03_ingestion_latency.png)
 
 ### Procesamiento en tiempo real
 
-![Ejecución del trabajo Flink](evidence/03_processing/flink_job_running.png)
+![Ejecución del trabajo Flink](evidence/03_processing/01_flink_job_running.png)
 
-![Checkpoints de Flink](evidence/03_processing/flink_checkpoints.png)
+![Checkpoints de Flink](evidence/03_processing/02_flink_checkpoints.png)
 
 ### Lakehouse
 
-![Snapshot de Iceberg](evidence/04_lakehouse/iceberg_snapshot.png)
+![Snapshot de Iceberg](evidence/04_lakehouse/01_iceberg.png)
 
-![Resultados consultados con DuckDB](evidence/04_lakehouse/duckdb_iceberg_results.png)
+![Resultados consultados con DuckDB](evidence/04_lakehouse/02_iceberg_duckdb.png)
 
 ### Capa analítica
 
-![Resultados OHLC en PostgreSQL](evidence/05_analytics/postgres_ohlc_results.png)
+![Resultados OHLC en PostgreSQL](evidence/05_analytics/01_ohlc_results.png)
 
-![Validación de invariantes](evidence/05_analytics/postgres_invariants.png)
+![Validación de invariantes](evidence/05_analytics/02_invariants.png)
 
 ### Consistencia entre capas
 
-![Comparación de resultados entre Iceberg y PostgreSQL](evidence/06_consistency/semantic_comparison.png)
+![Resultados de Iceberg, registros 1 a 8](evidence/06_consistency/10_semantic_iceberg_1-8.png)
+
+![Resultados de Iceberg, registros 9 y 10](evidence/06_consistency/10_semantic_iceberg_9-10.png)
+
+![Resultados de PostgreSQL, 10 registros](evidence/06_consistency/10_semantic_postgresql_10.png)
 
 ## 11. Observabilidad
 
