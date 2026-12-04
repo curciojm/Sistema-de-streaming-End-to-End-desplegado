@@ -1,0 +1,414 @@
+# Sistema de streaming End-to-End: procesamiento de cotizaciones en tiempo real
+
+## 1. Descripción del proyecto
+
+Este proyecto implementa una arquitectura de procesamiento de datos en tiempo real (*streaming*) para recibir, procesar y almacenar cotizaciones financieras.
+
+El sistema permite ingerir eventos mediante Amazon Kinesis Data Streams, procesarlos con Apache Flink utilizando ventanas basadas en tiempo de evento (*Event Time*) y almacenar los resultados agregados en un Lakehouse basado en Apache Iceberg.
+
+En paralelo, un consumidor independiente persiste los eventos originales en PostgreSQL y construye una capa analítica con agregaciones OHLC (*Open, High, Low, Close*).
+
+La infraestructura se ejecuta localmente mediante Docker Compose y LocalStack, lo que permite reproducir el flujo sin necesidad de una cuenta de AWS. También se incluyen módulos de Terraform para representar los recursos necesarios para una futura implementación en AWS.
+
+## 2. Arquitectura
+
+El sistema está compuesto por los siguientes componentes:
+
+- **Productor Python:** genera cotizaciones simuladas y las publica en Kinesis.
+- **Amazon Kinesis Data Streams:** recibe y distribuye los eventos.
+- **Apache Flink:** consume los eventos, aplica marcas de agua (*Watermarks*) y calcula agregaciones OHLC en ventanas de un minuto.
+- **Apache Iceberg:** almacena las agregaciones procesadas en formato Parquet.
+- **Amazon Data Firehose:** entrega los eventos originales a la capa Bronze de S3.
+- **Consumidor Python:** lee los eventos de Kinesis y los persiste en PostgreSQL.
+- **PostgreSQL:** almacena los eventos originales y expone una vista materializada con agregaciones OHLC.
+- **DuckDB:** permite consultar los archivos Parquet almacenados en el Lakehouse y contrastarlos con los resultados de PostgreSQL.
+- **LocalStack:** proporciona localmente los servicios de AWS utilizados en el proyecto.
+
+### Diagrama de arquitectura
+
+```mermaid
+flowchart TD
+    P["Productor Python<br/>Cotizaciones simuladas"]
+
+    subgraph AWS_LOCAL["Servicios AWS emulados mediante LocalStack"]
+        K["Kinesis Data Streams"]
+        F["Amazon Data Firehose"]
+        S3B["S3 - Capa Bronze<br/>Eventos originales"]
+        S3I["S3 - Lakehouse<br/>Archivos Parquet"]
+        DDB["DynamoDB<br/>Metadatos del catálogo Iceberg"]
+    end
+
+    subgraph PROCESSING["Procesamiento"]
+        FL["Apache Flink<br/>Event Time + Watermarks<br/>Ventanas de 1 minuto"]
+        IC["Apache Iceberg<br/>Tabla stock_aggregates"]
+    end
+
+    subgraph ANALYTICS["Capa analítica"]
+        C["Consumidor Python"]
+        PG["PostgreSQL<br/>Eventos originales"]
+        MV["Vista materializada<br/>OHLC por minuto"]
+    end
+
+    DU["DuckDB<br/>Consulta de archivos Parquet"]
+    V["Validación de consistencia<br/>Iceberg vs PostgreSQL"]
+
+    P --> K
+    K --> FL
+    K --> F
+    K --> C
+
+    F --> S3B
+
+    FL --> IC
+    IC --> S3I
+    IC <--> DDB
+
+    C --> PG
+    PG --> MV
+
+    S3I --> DU
+    DU --> V
+    MV --> V
+```
+
+El flujo principal tiene dos caminos de procesamiento independientes:
+
+1. **Lakehouse:** Kinesis → Flink → Iceberg → archivos Parquet en S3.
+2. **Capa analítica:** Kinesis → consumidor Python → PostgreSQL → vista materializada.
+
+Firehose consume directamente desde Kinesis y entrega los eventos originales a S3, manteniendo una copia de los datos sin procesar en la capa Bronze.
+
+## 3. Tecnologías utilizadas
+
+| Componente | Tecnología |
+|---|---|
+| Lenguaje del productor y consumidor | Python |
+| Infraestructura como código | Terraform |
+| Emulación de servicios AWS | LocalStack |
+| Ingesta de eventos | Amazon Kinesis Data Streams |
+| Entrega de eventos originales | Amazon Data Firehose |
+| Procesamiento en tiempo real | Apache Flink |
+| Catálogo y formato de tablas | Apache Iceberg |
+| Almacenamiento | Amazon S3 |
+| Base de datos analítica | PostgreSQL |
+| Consultas sobre Parquet | DuckDB |
+| Orquestación local | Docker Compose |
+| Construcción del proyecto Flink | Maven / Java |
+
+## 4. Estructura del proyecto
+
+```text
+.
+├── consumer/
+│   └── ...
+├── producer/
+│   ├── producer.py
+│   └── requirements.txt
+├── flink-app/
+│   ├── pom.xml
+│   └── src/
+├── sql/
+│   └── ...
+├── validation/
+│   ├── 01_event_counts.sql
+│   ├── 02_recent_events.sql
+│   ├── 03_ohlc_results.sql
+│   ├── 04_ingestion_latency.sql
+│   ├── 05_consumer_checkpoints.sql
+│   └── 06_ohlc_invariants.sql
+├── terraform/
+│   ├── main.tf
+│   ├── providers.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── modules/
+│       ├── ingest/
+│       ├── storage/
+│       ├── firehose/
+│       ├── glue/
+│       ├── managed-flink/
+│       └── redshift/
+├── evidence/
+│   ├── 01_infrastructure/
+│   ├── 02_ingestion/
+│   ├── 03_processing/
+│   ├── 04_lakehouse/
+│   ├── 05_analytics/
+│   └── 06_consistency/
+├── compose.yml
+└── README.md
+```
+
+## 5. Requisitos previos
+
+Para ejecutar el proyecto localmente se necesita:
+
+- Docker y Docker Compose.
+- Terraform.
+- Java 11.
+- Maven.
+- Python 3.
+- Git.
+
+No es necesario disponer de una cuenta de AWS. Los servicios de AWS utilizados en el entorno local se emulan mediante LocalStack.
+
+## 6. Ejecución del proyecto
+
+### 6.1. Clonar el repositorio
+
+```bash
+git clone https://github.com/curciojm/Sistema-de-streaming-End-to-End-desplegado.git
+cd Sistema-de-streaming-End-to-End-desplegado
+```
+
+### 6.2. Configurar la infraestructura local
+
+Desde el directorio raíz del proyecto:
+
+```bash
+cd terraform
+terraform init
+terraform validate
+terraform plan
+terraform apply
+```
+
+La configuración predeterminada utiliza LocalStack como endpoint para los recursos locales.
+
+**Importante:** los módulos de Glue, Managed Flink y Redshift representan la configuración de destino en AWS. Su presencia en Terraform y la validación de la configuración no implican que esos recursos hayan sido desplegados en AWS.
+
+Volver al directorio raíz:
+
+```bash
+cd ..
+```
+
+### 6.3. Iniciar los servicios
+
+```bash
+docker compose up -d --build
+```
+
+Esto inicia los servicios locales definidos en Docker Compose, incluyendo LocalStack, Flink, PostgreSQL y el consumidor.
+
+### 6.4. Construir la aplicación Flink
+
+Desde el directorio raíz del repositorio, ejecutar:
+
+```bash
+cd flink-app
+mvn clean package
+```
+
+La compilación genera el archivo JAR:
+
+```text
+flink-app/target/flink-app-1.0-SNAPSHOT.jar
+```
+
+En Windows, la ruta absoluta correspondiente en el entorno de desarrollo utilizado es:
+
+El archivo JAR generado debe cargarse en el entorno Flink local y ejecutarse como aplicación.
+
+### 6.5. Ejecutar el productor
+
+Desde el directorio raíz del proyecto, instalar las dependencias:
+
+```bash
+pip install -r producer/requirements.txt
+```
+
+Ejecutar el productor:
+
+```bash
+python producer/producer.py
+```
+
+El productor genera eventos de cotizaciones y los publica en Kinesis Data Streams.
+
+Cada evento contiene:
+
+- Símbolo financiero.
+- Precio.
+- Marca temporal en UTC.
+
+La clave de partición utilizada es el símbolo financiero.
+
+## 7. Procesamiento con Apache Flink
+
+La aplicación Flink consume los eventos de Kinesis y realiza las siguientes operaciones:
+
+1. Deserialización de los eventos.
+2. Asignación de marcas temporales a partir del campo `timestamp`.
+3. Generación de Watermarks con una tolerancia de 10 segundos para eventos fuera de orden.
+4. Agrupación por símbolo financiero.
+5. Aplicación de ventanas temporales de un minuto basadas en Event Time.
+6. Cálculo de las métricas OHLC y la cantidad de eventos.
+7. Escritura de los resultados en una tabla Apache Iceberg.
+
+La tabla de destino es:
+
+`market_data.stock_aggregates`
+
+Las columnas principales son:
+
+- `symbol`
+- `window_start`
+- `window_end`
+- `open`
+- `high`
+- `low`
+- `close`
+- `count`
+
+El procesamiento utiliza checkpoints configurados cada 60 segundos.
+
+## 8. Almacenamiento y capa analítica
+
+### 8.1. Lakehouse
+
+Los resultados generados por Flink se almacenan en una tabla Iceberg sobre S3, utilizando archivos Parquet.
+
+En el entorno local se utiliza un catálogo basado en DynamoDB como alternativa al catálogo Glue de AWS.
+
+### 8.2. Capa analítica PostgreSQL
+
+En paralelo, el consumidor Python obtiene los eventos de Kinesis y los almacena en PostgreSQL.
+
+La persistencia utiliza una clave compuesta por el identificador del shard y el número de secuencia para evitar duplicaciones durante la relectura de eventos.
+
+La base de datos contiene:
+
+- Una tabla de eventos originales.
+- Una tabla de checkpoints del consumidor.
+- Una vista materializada con agregaciones OHLC por símbolo y minuto.
+- Una función para actualizar la vista materializada.
+
+## 9. Validación de resultados
+
+El proyecto incluye consultas SQL para validar la ingesta, los resultados analíticos y la consistencia de los datos.
+
+Los scripts de la carpeta `validation/` permiten comprobar:
+
+| Script | Validación |
+|---|---|
+| `01_event_counts.sql` | Cantidad de eventos almacenados |
+| `02_recent_events.sql` | Eventos recientes |
+| `03_ohlc_results.sql` | Resultados OHLC |
+| `04_ingestion_latency.sql` | Latencia de ingesta |
+| `05_consumer_checkpoints.sql` | Checkpoints del consumidor |
+| `06_ohlc_invariants.sql` | Invariantes de las agregaciones OHLC |
+
+### Consistencia entre Iceberg y PostgreSQL
+
+Se realizó una comparación de los resultados generados por Flink e Iceberg contra las agregaciones calculadas en PostgreSQL.
+
+La validación comparó cinco símbolos financieros en dos ventanas temporales, obteniendo diez registros coincidentes.
+
+Los valores de apertura, máximo, mínimo, cierre y cantidad de eventos coincidieron entre ambas capas.
+
+Esto demuestra la consistencia semántica y numérica de los resultados para las ventanas evaluadas.
+
+## 10. Evidencia de ejecución End-to-End
+
+Las siguientes capturas documentan el funcionamiento de los componentes principales y permiten seguir el recorrido de los eventos desde su generación hasta su almacenamiento y validación.
+
+### Infraestructura
+
+![Validación de Terraform](evidence/01_infrastructure/terraform_validate.png)
+
+### Ingesta y entrega
+
+![Kinesis Data Streams](evidence/02_ingestion/kinesis_stream.png)
+
+![Firehose](evidence/02_ingestion/firehose_delivery.png)
+
+![Latencia de ingesta](evidence/02_ingestion/ingestion_latency.png)
+
+### Procesamiento en tiempo real
+
+![Ejecución del trabajo Flink](evidence/03_processing/flink_job_running.png)
+
+![Checkpoints de Flink](evidence/03_processing/flink_checkpoints.png)
+
+### Lakehouse
+
+![Snapshot de Iceberg](evidence/04_lakehouse/iceberg_snapshot.png)
+
+![Resultados consultados con DuckDB](evidence/04_lakehouse/duckdb_iceberg_results.png)
+
+### Capa analítica
+
+![Resultados OHLC en PostgreSQL](evidence/05_analytics/postgres_ohlc_results.png)
+
+![Validación de invariantes](evidence/05_analytics/postgres_invariants.png)
+
+### Consistencia entre capas
+
+![Comparación de resultados entre Iceberg y PostgreSQL](evidence/06_consistency/semantic_comparison.png)
+
+## 11. Observabilidad
+
+Se incorporaron mecanismos de observabilidad para evaluar el comportamiento del sistema:
+
+- Latencia entre la generación y la llegada de eventos a Kinesis.
+- Latencia entre la llegada a Kinesis y la persistencia en PostgreSQL.
+- Cantidad de eventos procesados por el consumidor.
+- Checkpoints completados en Flink.
+- Estado de ejecución del trabajo Flink.
+- Actualización de los resultados analíticos.
+
+La latencia de ingesta se calcula utilizando la marca temporal de llegada del evento a Kinesis y la marca temporal de persistencia en PostgreSQL.
+
+## 12. Seguridad
+
+La infraestructura contempla roles y permisos diferenciados para los componentes que interactúan con los datos.
+
+En PostgreSQL se definieron roles separados para:
+
+- El consumidor, con permisos de escritura y actualización de checkpoints.
+- El analista, con permisos de lectura sobre los eventos y las agregaciones.
+
+En Terraform se incluyen recursos IAM para representar los permisos requeridos por los componentes de AWS.
+
+Las credenciales utilizadas en el entorno local son de prueba y no deben utilizarse en una implementación productiva.
+
+## 13. Migración a AWS
+
+La arquitectura local permite reproducir el flujo de procesamiento sin depender de servicios cloud reales.
+
+Para una implementación en AWS, los principales cambios serían:
+
+| Entorno local | Entorno AWS |
+|---|---|
+| LocalStack | Servicios AWS reales |
+| S3 emulado | Amazon S3 |
+| Kinesis local | Amazon Kinesis Data Streams |
+| DynamoDB local para el catálogo Iceberg | AWS Glue Data Catalog |
+| Flink local | Amazon Managed Service for Apache Flink |
+| PostgreSQL local | PostgreSQL administrado o Amazon Redshift, según el diseño analítico |
+| Credenciales de prueba | IAM Roles y políticas específicas |
+
+Los módulos Terraform de Glue, Managed Flink y Redshift definen parte de esta infraestructura de destino. La implementación real requiere completar parámetros propios del entorno AWS, como el bucket del artefacto JAR, la red, las subredes y los grupos de seguridad.
+
+## 14. Limitaciones y mejoras futuras
+
+Entre las posibles mejoras para una implementación productiva se encuentran:
+
+- Configurar almacenamiento persistente de checkpoints y recuperación de estado de Flink.
+- Incorporar mecanismos de reconexión y manejo de errores transitorios en el consumidor.
+- Mejorar la gestión de shards y la detección de nuevos shards.
+- Incorporar métricas y alarmas centralizadas para monitorear backpressure, retrasos y errores.
+- Desplegar los componentes administrados en AWS y validar su comportamiento bajo carga.
+- Implementar políticas IAM específicas para cada recurso y evitar permisos excesivos.
+- Evaluar estrategias de escalabilidad y particionamiento según el volumen de eventos.
+
+## 15. Conclusión
+
+El proyecto implementa un flujo de datos en tiempo real de extremo a extremo, desde la generación de eventos hasta su procesamiento, almacenamiento y validación analítica.
+
+La arquitectura combina Kinesis, Apache Flink, Apache Iceberg, S3 y PostgreSQL, con una implementación local reproducible mediante Docker Compose y LocalStack.
+
+La comparación entre los resultados de Iceberg y PostgreSQL permitió verificar la consistencia de las agregaciones OHLC para las ventanas evaluadas.
+
+Finalmente, la infraestructura definida mediante Terraform permite representar una posible evolución del entorno local hacia una arquitectura desplegada en AWS.

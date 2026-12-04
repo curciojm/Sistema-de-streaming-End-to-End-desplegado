@@ -15,3 +15,8 @@ provider "aws" {
     sts      = var.localstack_endpoint
   }
 }
+
+provider "aws" {
+  alias  = "cloud"
+  region = var.aws_region
+}
