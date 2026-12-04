@@ -3,7 +3,7 @@ BEGIN;
 CREATE OR REPLACE FUNCTION analytics.refresh_stock_ohlc_1m()
 RETURNS void
 LANGUAGE plpgsql
-SECURITY DEFINER -- permite que se ejecute con permisos de quien creo la funcion
+SECURITY DEFINER
 SET search_path = pg_catalog, analytics, pg_temp
 AS $$
 BEGIN

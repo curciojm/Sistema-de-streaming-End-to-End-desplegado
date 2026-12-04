@@ -8,11 +8,9 @@ CREATE TABLE IF NOT EXISTS analytics.consumer_checkpoints (
     PRIMARY KEY (consumer_name, shard_id)
 );
 
--- Timestamp aproximado en el que Kinesis recibió el evento.
 ALTER TABLE analytics.stock_events
 ADD COLUMN IF NOT EXISTS kinesis_arrival_timestamp TIMESTAMPTZ;
 
--- El consumidor puede gestionar sus checkpoints.
 GRANT SELECT, INSERT, UPDATE
 ON analytics.consumer_checkpoints
 TO stock_consumer;

@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 import random
 import time
 
-# Cargar variables de entorno
 load_dotenv()
 
 AWS_REGION = os.getenv("AWS_REGION")
@@ -18,7 +17,6 @@ AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
 KINESIS_ENDPOINT = os.getenv("KINESIS_ENDPOINT")
 STREAM_NAME = os.getenv("KINESIS_STREAM_NAME")
 
-# Cliente de Kinesis
 kinesis_client = boto3.client(
     "kinesis",
     region_name=AWS_REGION,
@@ -33,7 +31,6 @@ response = kinesis_client.describe_stream(
 
 print("Estado del stream:", response["StreamDescription"]["StreamStatus"])
 
-# Configuración de conexión
 AWS_REGION = os.getenv("AWS_REGION", "us-east-2")
 KINESIS_ENDPOINT = os.getenv(
     "KINESIS_ENDPOINT",
@@ -43,15 +40,6 @@ KINESIS_ENDPOINT = os.getenv(
 STREAM_NAME = os.getenv(
     "KINESIS_STREAM_NAME",
     "stock-prices-stream"
-)
-
-# Cliente de Kinesis
-kinesis_client = boto3.client(
-    "kinesis",
-    region_name=AWS_REGION,
-    endpoint_url=KINESIS_ENDPOINT,
-    aws_access_key_id="test",
-    aws_secret_access_key="test"
 )
 
 def publish_event(symbol: str, price: float):
@@ -72,9 +60,6 @@ def publish_event(symbol: str, price: float):
         f"Shard: {response['ShardId']}"
     )
 
-publish_event("AAPL", 150.25)
-
-# Initial prices for simulated stocks
 stock_prices = {
     "AAPL": 150.25,
     "MSFT": 420.50,

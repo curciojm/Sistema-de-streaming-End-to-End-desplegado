@@ -1,4 +1,3 @@
-# Rol que Firehose asume para acceder a Kinesis y S3.
 resource "aws_iam_role" "firehose" {
   name = "${var.delivery_stream_name}-role"
 
@@ -20,7 +19,6 @@ resource "aws_iam_role" "firehose" {
   }
 }
 
-# Permisos mínimos para leer el stream y escribir en S3.
 resource "aws_iam_role_policy" "firehose" {
   name = "${var.delivery_stream_name}-policy"
   role = aws_iam_role.firehose.id
@@ -61,7 +59,6 @@ resource "aws_iam_role_policy" "firehose" {
   })
 }
 
-# Kinesis -> Firehose -> S3 Bronze.
 resource "aws_kinesis_firehose_delivery_stream" "bronze" {
   name        = var.delivery_stream_name
   destination = "extended_s3"

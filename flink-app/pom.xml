@@ -23,7 +23,6 @@
 
     <dependencies>
 
-        <!-- Flink -->
         <dependency>
             <groupId>org.apache.flink</groupId>
             <artifactId>flink-streaming-java</artifactId>
@@ -38,14 +37,12 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- AWS Kinesis Connector -->
         <dependency>
             <groupId>org.apache.flink</groupId>
             <artifactId>flink-connector-aws-kinesis-streams</artifactId>
             <version>${kinesis.connector.version}</version>
         </dependency>
 
-        <!-- JSON processing -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
@@ -58,15 +55,12 @@
             <version>${jackson.version}</version>
         </dependency>
 
-        <!-- Apache Iceberg: Flink 1.20 runtime -->
         <dependency>
             <groupId>org.apache.iceberg</groupId>
             <artifactId>iceberg-flink-runtime-1.20</artifactId>
             <version>1.7.1</version>
             <scope>provided</scope>
         </dependency>
-
-        <!-- Apache Iceberg: AWS integrations -->
 
         <dependency>
             <groupId>org.apache.iceberg</groupId>
@@ -81,7 +75,6 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- AWS SDK: DynamoDB -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>dynamodb</artifactId>
@@ -89,7 +82,6 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- AWS SDK: S3 -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>

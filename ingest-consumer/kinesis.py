@@ -22,7 +22,7 @@ def get_shards(client, stream_name):
 
 def get_shard_iterator(client, stream_name, shard_id, checkpoint=None):
     if checkpoint:
-        iterator_type = "AFTER_SEQUENCE_NUMBER" ## Empieza en el número de secuencia indicado. porque guardamos el último registro procesado en PostgreSQL
+        iterator_type = "AFTER_SEQUENCE_NUMBER"
         params = {
             "StartingSequenceNumber": checkpoint
         }
