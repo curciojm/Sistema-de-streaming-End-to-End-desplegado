@@ -2,7 +2,6 @@ import duckdb
 import boto3
 import json
 
-# Conexión DuckDB
 con = duckdb.connect()
 con.execute("INSTALL httpfs")
 con.execute("LOAD httpfs")
@@ -16,7 +15,6 @@ SET s3_secret_access_key='test';
 SET s3_region='us-east-2';
 """)
 
-# Conexión S3 / LocalStack
 s3 = boto3.client(
     "s3",
     endpoint_url="http://localhost:4566",
@@ -28,7 +26,6 @@ s3 = boto3.client(
 bucket = "stock-lakehouse-bronze"
 prefix = "iceberg/warehouse/market_data.db/stock_aggregates/metadata/"
 
-# Obtener metadatos actuales
 objects = s3.list_objects_v2(
     Bucket=bucket,
     Prefix=prefix
@@ -56,7 +53,6 @@ snapshot = next(
 
 manifest_list_path = snapshot["manifest-list"]
 
-# Obtener manifests
 manifest_list = con.execute(
     "SELECT * FROM read_avro(?)",
     [manifest_list_path]
@@ -69,7 +65,6 @@ manifest_paths = [
     for row in manifest_list
 ]
 
-# Obtener archivos Parquet activos
 data_files = []
 
 for manifest_path in manifest_paths:
@@ -84,7 +79,6 @@ for manifest_path in manifest_paths:
 
 unique_data_files = list(set(data_files))
 
-# Consultar resultados
 iceberg_recent = con.execute("""
     SELECT
         symbol, window_start, window_end,

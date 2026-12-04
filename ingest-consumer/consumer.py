@@ -46,7 +46,6 @@ def main():
     try:
         shards = get_shards(client, STREAM_NAME)
 
-        # Mantenemos un iterator independiente por shard.
         shard_iterators = {}
 
         for shard in shards:
@@ -105,22 +104,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-# Inicialización
-
-# Se conecta a Kinesis y PostgreSQL.
-
-# Recuperación
-# Consulta los checkpoints de cada shard en PostgreSQL.
-
-# Lectura
-# Obtiene registros de Kinesis mediante get_records().
-
-# Transformación
-# Decodifica el JSON y extrae los timestamps.
-
-# Persistencia
-# Guarda los eventos y actualiza el checkpoint dentro de una transacción.
-
-# Repetición
-# Vuelve a consultar los shards continuamente.

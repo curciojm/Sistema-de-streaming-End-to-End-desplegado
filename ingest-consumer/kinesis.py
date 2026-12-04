@@ -1,7 +1,6 @@
 import os
 import boto3
 
-## definir el cliente
 def get_kinesis_client():
     return boto3.client(
         "kinesis",
@@ -13,14 +12,14 @@ def get_kinesis_client():
         aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", "test"),
         aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", "test")
     )
-## obtener los shards
+
 def get_shards(client, stream_name):
     response = client.describe_stream(
         StreamName=stream_name
     )
 
     return response["StreamDescription"]["Shards"]
-## determinar el iterador
+
 def get_shard_iterator(client, stream_name, shard_id, checkpoint=None):
     if checkpoint:
         iterator_type = "AFTER_SEQUENCE_NUMBER" ## Empieza en el número de secuencia indicado. porque guardamos el último registro procesado en PostgreSQL
@@ -39,7 +38,7 @@ def get_shard_iterator(client, stream_name, shard_id, checkpoint=None):
     )
 
     return response["ShardIterator"]
-## leer los registros
+
 def get_records(client, shard_iterator, limit=100):
     response = client.get_records(
         ShardIterator=shard_iterator,

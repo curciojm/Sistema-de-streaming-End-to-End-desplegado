@@ -25,7 +25,6 @@ def save_batch(conn, consumer_name, shard_id, records):
     if not records:
         return
 
-    # 1. Persistir eventos y checkpoint en una transacción.
     with conn:
         with conn.cursor() as cursor:
 
@@ -79,7 +78,6 @@ def save_batch(conn, consumer_name, shard_id, records):
                 (consumer_name, shard_id, last_sequence)
             )
 
-    # 2. Actualizar la vista materializada y confirmar la transacción.
     with conn:
         with conn.cursor() as cursor:
             cursor.execute(

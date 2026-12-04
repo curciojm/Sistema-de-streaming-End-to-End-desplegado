@@ -25,7 +25,6 @@ WITH expected_ohlc AS (
 
 checks AS (
 
-    -- 1. Low <= Open <= High
     SELECT
         'OHLC_PRICE_BOUNDS' AS check_name,
         COUNT(*) AS violations
@@ -38,7 +37,6 @@ checks AS (
 
     UNION ALL
 
-    -- 2. Ventanas de exactamente un minuto
     SELECT
         'WINDOW_DURATION',
         COUNT(*)
@@ -47,7 +45,7 @@ checks AS (
 
     UNION ALL
 
-    -- 3. Cantidad de eventos positiva
+
     SELECT
         'POSITIVE_EVENT_COUNT',
         COUNT(*)
@@ -56,7 +54,7 @@ checks AS (
 
     UNION ALL
 
-    -- 4. Coincidencia entre el conteo y los eventos originales
+
     SELECT
         'EVENT_COUNT_CONSISTENCY',
         COUNT(*)
@@ -68,7 +66,7 @@ checks AS (
 
     UNION ALL
 
-    -- 5. Coincidencia de los valores OHLC con los eventos originales
+
     SELECT
         'OHLC_VALUE_CONSISTENCY',
         COUNT(*)
@@ -83,7 +81,7 @@ checks AS (
 
     UNION ALL
 
-    -- 6. Ventanas faltantes en la vista materializada
+
     SELECT
         'MISSING_WINDOWS',
         COUNT(*)
@@ -95,7 +93,7 @@ checks AS (
 
     UNION ALL
 
-    -- 7. Ventanas adicionales sin eventos originales
+
     SELECT
         'EXTRA_WINDOWS',
         COUNT(*)

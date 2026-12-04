@@ -99,8 +99,12 @@ Firehose consume directamente desde Kinesis y entrega los eventos originales a S
 
 ```text
 .
-├── consumer/
-│   └── ...
+├── ingest-consumer/
+│   ├── consumer.py
+│   ├── database.py
+│   ├── Dockerfile
+│   ├── kinesis.py
+│   └── requirements.txt
 ├── producer/
 │   ├── producer.py
 │   └── requirements.txt
@@ -108,19 +112,25 @@ Firehose consume directamente desde Kinesis y entrega los eventos originales a S
 │   ├── pom.xml
 │   └── src/
 ├── sql/
-│   └── ...
-├── validation/
-│   ├── 01_event_counts.sql
-│   ├── 02_recent_events.sql
-│   ├── 03_ohlc_results.sql
-│   ├── 04_ingestion_latency.sql
-│   ├── 05_consumer_checkpoints.sql
-│   └── 06_ohlc_invariants.sql
+│   ├── postgresql/
+│   │   ├── 01_create_events.sql
+│   │   ├── 02_create_materialized_views.sql
+│   │   ├── 03_create_roles.sql
+│   │   ├── 04_create_checkpoints.sql
+│   │   └── 05_create_refresh_function.sql
+│   └── validation/
+│       ├── 01_event_counts.sql
+│       ├── 02_recent_events.sql
+│       ├── 03_ohlc_results.sql
+│       ├── 04_ingestion_latency.sql
+│       ├── 05_consumer_checkpoints.sql
+│       └── 06_ohlc_invariants.sql
 ├── terraform/
 │   ├── main.tf
 │   ├── providers.tf
 │   ├── variables.tf
 │   ├── outputs.tf
+│   ├── versions.tf
 │   └── modules/
 │       ├── ingest/
 │       ├── storage/
