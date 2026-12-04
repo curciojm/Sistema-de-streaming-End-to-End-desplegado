@@ -18,11 +18,15 @@ def save_batch(conn, consumer_name, shard_id, records):
     """
     Persiste un lote de eventos y actualiza el checkpoint
     dentro de una misma transacción.
+
+    Después actualiza la vista materializada en una
+    transacción independiente.
     """
     if not records:
         return
-## conn guarada la conexion con la db
-    with conn: ## cursor permite mantener la conexion con consultas sql y recuperar sus resultados
+
+    # 1. Persistir eventos y checkpoint en una transacción.
+    with conn:
         with conn.cursor() as cursor:
 
             rows = [
@@ -75,18 +79,31 @@ def save_batch(conn, consumer_name, shard_id, records):
                 (consumer_name, shard_id, last_sequence)
             )
 
-# La función consulta PostgreSQL y devuelve el último sequence_number procesado para ese consumidor y shard. 
-# Si todavía no existe un checkpoint, devuelve None
+    # 2. Actualizar la vista materializada y confirmar la transacción.
+    with conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT analytics.refresh_stock_ohlc_1m()"
+            )
+
 
 def get_checkpoint(conn, consumer_name, shard_id):
-    with conn.cursor() as cursor:
-        cursor.execute("""
-            SELECT sequence_number
-            FROM analytics.consumer_checkpoints
-            WHERE consumer_name = %s
-              AND shard_id = %s
-        """, (consumer_name, shard_id))
+    """
+    Devuelve el último sequence_number procesado
+    para un consumidor y shard. Si no existe, devuelve None.
+    """
+    with conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT sequence_number
+                FROM analytics.consumer_checkpoints
+                WHERE consumer_name = %s
+                  AND shard_id = %s
+                """,
+                (consumer_name, shard_id)
+            )
 
-        result = cursor.fetchone()
+            result = cursor.fetchone()
 
     return result[0] if result else None

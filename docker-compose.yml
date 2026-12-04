@@ -93,6 +93,28 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  consumer:
+    build:
+      context: ./ingest-consumer
+      dockerfile: Dockerfile
+    container_name: capstone-consumer
+    environment:
+      AWS_REGION: ${AWS_REGION:-us-east-2}
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      KINESIS_ENDPOINT: http://localstack:4566
+      KINESIS_STREAM_NAME: ${KINESIS_STREAM_NAME:-stock-prices-stream}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-stock_analytics}
+      POSTGRES_USER: stock_consumer
+      POSTGRES_PASSWORD: consumer_local_password
+    depends_on:
+      localstack:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:
