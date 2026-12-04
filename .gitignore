@@ -1,6 +1,34 @@
-.env
-.venv
-.localstack/
-.terraform/
+# Maven / Java
+flink-app/target/
+**/target/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Terraform
+**/.terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+
+# LocalStack
+.localstack/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDEs
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
