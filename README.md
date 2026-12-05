@@ -4,11 +4,11 @@
 
 Este proyecto implementa una arquitectura de procesamiento de datos en tiempo real (*streaming*) para recibir, procesar y almacenar cotizaciones financieras.
 
-El sistema permite ingerir eventos mediante Amazon Kinesis Data Streams, procesarlos con Apache Flink utilizando ventanas basadas en tiempo de evento (*Event Time*) y almacenar los resultados agregados en un Lakehouse basado en Apache Iceberg.
+El sistema ingiere eventos mediante Amazon Kinesis Data Streams, los procesa con Apache Flink utilizando ventanas basadas en tiempo de evento (*Event Time*) y almacena los resultados agregados en un Lakehouse basado en Apache Iceberg.
 
 En paralelo, un consumidor independiente persiste los eventos originales en PostgreSQL y construye una capa analítica con agregaciones OHLC (*Open, High, Low, Close*).
 
-La infraestructura se ejecuta localmente mediante Docker Compose y LocalStack, lo que permite reproducir el flujo sin necesidad de una cuenta de AWS. También se incluyen módulos de Terraform para representar los recursos necesarios para una futura implementación en AWS.
+La arquitectura se ejecuta localmente mediante Docker Compose y LocalStack, permitiendo reproducir el flujo sin necesidad de una cuenta de AWS. También se incluyen módulos de Terraform para representar una posible implementación futura en AWS.
 
 ## 2. Arquitectura
 
@@ -56,16 +56,12 @@ flowchart TD
     K --> FL
     K --> F
     K --> C
-
     F --> S3B
-
     FL --> IC
     IC --> S3I
     IC <--> DDB
-
     C --> PG
     PG --> MV
-
     S3I --> DU
     DU --> V
     MV --> V
@@ -99,12 +95,7 @@ Firehose consume directamente desde Kinesis y entrega los eventos originales a S
 
 ```text
 .
-├── ingest-consumer/
-│   ├── consumer.py
-│   ├── database.py
-│   ├── Dockerfile
-│   ├── kinesis.py
-│   └── requirements.txt
+├── consumer/
 ├── producer/
 │   ├── producer.py
 │   └── requirements.txt
@@ -113,28 +104,22 @@ Firehose consume directamente desde Kinesis y entrega los eventos originales a S
 │   └── src/
 ├── sql/
 │   ├── postgresql/
-│   │   ├── 01_create_events.sql
-│   │   ├── 02_create_materialized_views.sql
-│   │   ├── 03_create_roles.sql
-│   │   ├── 04_create_checkpoints.sql
-│   │   └── 05_create_refresh_function.sql
 │   └── validation/
-│       ├── 01_event_counts.sql
-│       ├── 02_recent_events.sql
-│       ├── 03_ohlc_results.sql
-│       ├── 04_ingestion_latency.sql
-│       ├── 05_consumer_checkpoints.sql
-│       └── 06_ohlc_invariants.sql
 ├── terraform/
 │   ├── main.tf
 │   ├── providers.tf
 │   ├── variables.tf
 │   ├── outputs.tf
-│   ├── versions.tf
 │   └── modules/
 │       ├── ingest/
 │       ├── storage/
-│       ├── firehose/
+│       └── firehose/
+├── terraform-aws/
+│   ├── main.tf
+│   ├── providers.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── modules/
 │       ├── glue/
 │       ├── managed-flink/
 │       └── redshift/
@@ -149,20 +134,29 @@ Firehose consume directamente desde Kinesis y entrega los eventos originales a S
 └── README.md
 ```
 
+Se mantienen dos configuraciones Terraform independientes:
+
+- `terraform/`: recursos locales desplegados sobre LocalStack, incluyendo Kinesis, S3, Firehose e IAM.
+- `terraform-aws/`: módulos que representan la infraestructura de destino en AWS, incluyendo Glue, Managed Flink y Redshift.
+
+Los dos directorios tienen estados Terraform independientes. La ejecución local utiliza exclusivamente `terraform/`; no requiere credenciales reales de AWS.
+
 ## 5. Requisitos previos
 
-Para ejecutar el proyecto localmente se necesita:
+Para reproducir el entorno local se necesita:
 
-- Docker y Docker Compose.
+- Git.
+- Docker Desktop con Docker Compose.
 - Terraform.
 - Java 11.
 - Maven.
 - Python 3.
-- Git.
 
 No es necesario disponer de una cuenta de AWS. Los servicios de AWS utilizados en el entorno local se emulan mediante LocalStack.
 
 ## 6. Ejecución del proyecto
+
+Los siguientes pasos describen el procedimiento desde un clon limpio del repositorio.
 
 ### 6.1. Clonar el repositorio
 
@@ -171,64 +165,214 @@ git clone https://github.com/curciojm/Sistema-de-streaming-End-to-End-desplegado
 cd Sistema-de-streaming-End-to-End-desplegado
 ```
 
-### 6.2. Configurar la infraestructura local
+### 6.2. Configurar las variables de entorno
 
-Desde el directorio raíz del proyecto:
+El entorno local utiliza credenciales de prueba de LocalStack:
+
+```text
+AWS_ACCESS_KEY_ID=test
+AWS_SECRET_ACCESS_KEY=test
+AWS_DEFAULT_REGION=us-east-2
+AWS_REGION=us-east-2
+```
+
+El productor ejecutado desde el host debe utilizar el endpoint:
+
+```text
+http://localhost:4566
+```
+
+Los servicios que se ejecutan dentro de Docker deben utilizar el nombre de servicio de LocalStack en la red interna:
+
+```text
+http://localstack:4566
+```
+
+El nombre del stream utilizado por los componentes es:
+
+```text
+stock-prices-stream
+```
+
+Estas credenciales son exclusivas del entorno local y no deben utilizarse en AWS.
+
+### 6.3. Iniciar LocalStack
+
+Desde la raíz del repositorio:
+
+```bash
+docker compose up -d localstack
+```
+
+Esperar a que LocalStack esté disponible antes de continuar.
+
+En PowerShell:
+
+```powershell
+Invoke-WebRequest http://localhost:4566/_localstack/health
+```
+
+En Linux o macOS:
+
+```bash
+curl http://localhost:4566/_localstack/health
+```
+
+También se puede comprobar el estado del servicio con:
+
+```bash
+docker compose ps
+```
+
+### 6.4. Crear la infraestructura local con Terraform
+
+Desde la raíz del repositorio:
 
 ```bash
 cd terraform
 terraform init
+terraform fmt -recursive
 terraform validate
 terraform plan
+```
+
+Revisar el plan antes de aplicar los cambios:
+
+```bash
 terraform apply
 ```
 
-La configuración predeterminada utiliza LocalStack como endpoint para los recursos locales.
+Terraform crea los recursos necesarios para el entorno local:
 
-**Importante:** los módulos de Glue, Managed Flink y Redshift representan la configuración de destino en AWS. Su presencia en Terraform y la validación de la configuración no implican que esos recursos hayan sido desplegados en AWS.
+- Kinesis Data Stream.
+- Bucket S3.
+- Configuración de cifrado del bucket.
+- Rol y política IAM para Firehose.
+- Delivery Stream de Firehose.
 
-Volver al directorio raíz:
+La configuración utiliza LocalStack como endpoint para los recursos locales.
+
+Una vez finalizada la ejecución, volver a la raíz:
 
 ```bash
 cd ..
 ```
 
-### 6.3. Iniciar los servicios
+**Importante:** no ejecutar `terraform-aws/` para reproducir el entorno local. Ese directorio contiene módulos para una futura implementación en AWS. Su despliegue requiere credenciales reales, configuración de red y parámetros específicos de la cuenta.
 
-```bash
-docker compose up -d --build
-```
+### 6.5. Construir la aplicación Flink
 
-Esto inicia los servicios locales definidos en Docker Compose, incluyendo LocalStack, Flink, PostgreSQL y el consumidor.
+La imagen Docker de Flink necesita el JAR de la aplicación y sus dependencias. Por ese motivo, la compilación Maven debe realizarse antes de construir las imágenes Docker.
 
-### 6.4. Construir la aplicación Flink
-
-Desde el directorio raíz del repositorio, ejecutar:
+Desde la raíz del repositorio:
 
 ```bash
 cd flink-app
+```
+
+Compilar la aplicación:
+
+```bash
 mvn clean package
 ```
 
-La compilación genera el archivo JAR:
+Copiar las dependencias necesarias para la imagen:
+
+```bash
+mvn dependency:copy-dependencies "-DincludeScope=runtime" "-DoutputDirectory=target/flink-lib"
+```
+
+Volver a la raíz:
+
+```bash
+cd ..
+```
+
+La compilación genera el artefacto:
 
 ```text
 flink-app/target/flink-app-1.0-SNAPSHOT.jar
 ```
 
-En Windows, la ruta absoluta correspondiente en el entorno de desarrollo utilizado es:
+La segunda instrucción prepara las dependencias externas que utiliza el Dockerfile durante la construcción de la imagen.
 
-El archivo JAR generado debe cargarse en el entorno Flink local y ejecutarse como aplicación.
+### 6.6. Iniciar los servicios Docker
 
-### 6.5. Ejecutar el productor
+Con LocalStack disponible, los recursos locales creados mediante Terraform y los artefactos de Flink preparados, ejecutar desde la raíz:
 
-Desde el directorio raíz del proyecto, instalar las dependencias:
+```bash
+docker compose up -d --build
+```
+
+Esto construye las imágenes necesarias e inicia los servicios definidos en Docker Compose, incluyendo:
+
+- LocalStack.
+- Flink JobManager.
+- Flink TaskManager.
+- PostgreSQL.
+- Consumidor Python.
+
+Comprobar el estado:
+
+```bash
+docker compose ps
+```
+
+Para consultar los registros:
+
+```bash
+docker compose logs --tail=100
+```
+
+La interfaz web de Flink está disponible en:
+
+```text
+http://localhost:8081
+```
+
+### 6.7. Ejecutar el trabajo Flink
+
+Una vez iniciados JobManager y TaskManager:
+
+1. Abrir la interfaz web de Flink en `http://localhost:8081`.
+2. Acceder a la sección de envío de trabajos (*Submit New Job*).
+3. Cargar el JAR generado en el paso 6.5.
+4. Seleccionar la clase de entrada correspondiente a la aplicación.
+5. Ejecutar el trabajo y comprobar su estado en la interfaz.
+
+El trabajo consume eventos de Kinesis, calcula las agregaciones por ventana y las persiste en Iceberg.
+
+### 6.8. Configurar y ejecutar el productor
+
+Se recomienda utilizar un entorno virtual de Python.
+
+Desde la raíz del repositorio:
+
+```bash
+python -m venv .venv
+```
+
+Activarlo en PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+En Linux o macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Instalar las dependencias:
 
 ```bash
 pip install -r producer/requirements.txt
 ```
 
-Ejecutar el productor:
+Verificar que la configuración del productor utilice el endpoint local `http://localhost:4566`, la región `us-east-2` y el stream `stock-prices-stream`.
+
+Ejecutar:
 
 ```bash
 python producer/producer.py
@@ -258,7 +402,9 @@ La aplicación Flink consume los eventos de Kinesis y realiza las siguientes ope
 
 La tabla de destino es:
 
-`market_data.stock_aggregates`
+```text
+market_data.stock_aggregates
+```
 
 Las columnas principales son:
 
@@ -298,7 +444,7 @@ La base de datos contiene:
 
 El proyecto incluye consultas SQL para validar la ingesta, los resultados analíticos y la consistencia de los datos.
 
-Los scripts de la carpeta `validation/` permiten comprobar:
+Los scripts de la carpeta `sql/validation/` permiten comprobar:
 
 | Script | Validación |
 |---|---|
@@ -341,6 +487,8 @@ Las siguientes capturas documentan el funcionamiento de los componentes principa
 
 ![Checkpoints de Flink](evidence/03_processing/02_flink_checkpoints.png)
 
+![Historial de checkpoints](evidence/03_processing/02_flink_checkpoints_history.png)
+
 ### Lakehouse
 
 ![Snapshot de Iceberg](evidence/04_lakehouse/01_iceberg.png)
@@ -355,11 +503,11 @@ Las siguientes capturas documentan el funcionamiento de los componentes principa
 
 ### Consistencia entre capas
 
-![Resultados de Iceberg, registros 1 a 8](evidence/06_consistency/10_semantic_iceberg_1-8.png)
+![Comparación de resultados de Iceberg](evidence/06_consistency/10_semantic_iceberg_1-8.png)
 
-![Resultados de Iceberg, registros 9 y 10](evidence/06_consistency/10_semantic_iceberg_9-10.png)
+![Comparación de resultados de Iceberg](evidence/06_consistency/10_semantic_iceberg_9-10.png)
 
-![Resultados de PostgreSQL, 10 registros](evidence/06_consistency/10_semantic_postgresql_10.png)
+![Comparación de resultados de PostgreSQL](evidence/06_consistency/10_semantic_postgresql_10.png)
 
 ## 11. Observabilidad
 
@@ -372,7 +520,7 @@ Se incorporaron mecanismos de observabilidad para evaluar el comportamiento del 
 - Estado de ejecución del trabajo Flink.
 - Actualización de los resultados analíticos.
 
-La latencia de ingesta se calcula utilizando la marca temporal de llegada del evento a Kinesis y la marca temporal de persistencia en PostgreSQL.
+La latencia de ingesta se calcula utilizando las marcas temporales de llegada y persistencia disponibles en el flujo de datos.
 
 ## 12. Seguridad
 
@@ -403,7 +551,7 @@ Para una implementación en AWS, los principales cambios serían:
 | PostgreSQL local | PostgreSQL administrado o Amazon Redshift, según el diseño analítico |
 | Credenciales de prueba | IAM Roles y políticas específicas |
 
-Los módulos Terraform de Glue, Managed Flink y Redshift definen parte de esta infraestructura de destino. La implementación real requiere completar parámetros propios del entorno AWS, como el bucket del artefacto JAR, la red, las subredes y los grupos de seguridad.
+Los módulos Terraform de `terraform-aws/` definen parte de esta infraestructura de destino. La implementación real requiere completar parámetros propios del entorno AWS, como el bucket del artefacto JAR, la red, las subredes y los grupos de seguridad.
 
 ## 14. Limitaciones y mejoras futuras
 
